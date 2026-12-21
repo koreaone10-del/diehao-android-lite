@@ -1,4 +1,3 @@
-```kotlin
 package com.agenthub.diehao.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -11,7 +10,7 @@ import androidx.compose.ui.graphics.Color
 private val LightColors = lightColorScheme(
     primary = Color(0xFF2563EB),
     onPrimary = Color.White,
-    secondary = Color(0xFF0F766E),
+    secondary = Color(0xFF0D9488),
     background = Color(0xFFF4F6FB),
     surface = Color.White,
     surfaceVariant = Color(0xFFEAEFF8),
@@ -40,4 +39,3 @@ fun DiehaoTheme(
         content = content
     )
 }
-```

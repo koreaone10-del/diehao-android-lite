@@ -1,4 +1,3 @@
-```kotlin
 package com.agenthub.diehao.webview
 
 import android.annotation.SuppressLint
@@ -9,6 +8,7 @@ import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.agenthub.diehao.model.AccountItem
+import org.json.JSONArray
 import java.util.TimeZone
 
 object ProfileWebViewManager {
@@ -16,10 +16,9 @@ object ProfileWebViewManager {
     val isMultiProfileSupported: Boolean
         get() = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
 
-    /**
-     * Attaches an isolated WebView profile when Chromium 119+ MULTI_PROFILE is available.
-     * Returns true when true container isolation is active.
-     */
+    val isDocumentStartScriptSupported: Boolean
+        get() = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+
     fun applyIsolatedProfile(webView: WebView, account: AccountItem): Boolean {
         return if (isMultiProfileSupported) {
             runCatching {
@@ -61,6 +60,19 @@ object ProfileWebViewManager {
         }
     }
 
+    /**
+     * Registers timezone override at document start so sites see the target timezone
+     * BEFORE their bootstrap JS executes.
+     */
+    fun attachTimezoneOverride(webView: WebView, timezoneId: String) {
+        val script = buildTimezoneOverrideScript(timezoneId) ?: return
+        if (isDocumentStartScriptSupported) {
+            runCatching {
+                WebViewCompat.addDocumentStartJavaScript(webView, script, setOf("*"))
+            }
+        }
+    }
+
     fun getCookieString(account: AccountItem, url: String): String {
         return runCatching {
             if (isMultiProfileSupported) {
@@ -75,22 +87,93 @@ object ProfileWebViewManager {
         }.getOrDefault("")
     }
 
-    fun setCookieString(account: AccountItem, url: String, rawCookies: String): Boolean {
-        return runCatching {
-            val manager = if (isMultiProfileSupported) {
-                ProfileStore.getInstance()
-                    .getOrCreateProfile(account.profileKey)
-                    .cookieManager
+    /**
+     * Parses cookies from:
+     *  - Raw HTTP Cookie header: "a=1; b=2"
+     *  - EditThisCookie JSON array: [{"name":"a","value":"1","domain":".muse.ai"}]
+     *  - Netscape cookies.txt tab-separated lines
+     */
+    fun setCookiesFlexible(account: AccountItem, url: String, rawInput: String): Int {
+        val trimmed = rawInput.trim()
+        if (trimmed.isEmpty()) return 0
+
+        val manager = runCatching {
+            if (isMultiProfileSupported) {
+                ProfileStore.getInstance().getOrCreateProfile(account.profileKey).cookieManager
             } else {
                 CookieManager.getInstance()
             }
-            rawCookies.split(";")
-                .map { it.trim() }
-                .filter { it.contains("=") }
-                .forEach { manager.setCookie(url, it) }
-            manager.flush()
-            true
-        }.getOrDefault(false)
+        }.getOrNull() ?: return 0
+
+        var count = 0
+        when {
+            trimmed.startsWith("[") -> {
+                runCatching {
+                    val arr = JSONArray(trimmed)
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        val name = o.optString("name")
+                        val value = o.optString("value")
+                        val domain = o.optString("domain")
+                        val path = o.optString("path", "/")
+                        if (name.isNotBlank()) {
+                            val cookieStr = buildString {
+                                append("$name=$value; Path=$path")
+                                if (domain.isNotBlank()) append("; Domain=$domain")
+                                if (o.optBoolean("secure", false)) append("; Secure")
+                            }
+                            manager.setCookie(url, cookieStr)
+                            count++
+                        }
+                    }
+                }
+            }
+            trimmed.contains("	") -> {
+                trimmed.lines()
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() && !it.startsWith("#") }
+                    .forEach { line ->
+                        val parts = line.split("	")
+                        if (parts.size >= 7) {
+                            val domain = parts[0]
+                            val path = parts[2]
+                            val secure = parts[3].equals("TRUE", ignoreCase = true)
+                            val name = parts[5]
+                            val value = parts[6]
+                            val cookieStr = buildString {
+                                append("$name=$value; Path=$path; Domain=$domain")
+                                if (secure) append("; Secure")
+                            }
+                            manager.setCookie(url, cookieStr)
+                            count++
+                        }
+                    }
+            }
+            else -> {
+                val clean = trimmed.removePrefix("Cookie:").removePrefix("cookie:").trim()
+                clean.split(";")
+                    .map { it.trim() }
+                    .filter { it.contains("=") }
+                    .forEach { pair ->
+                        manager.setCookie(url, pair)
+                        count++
+                    }
+            }
+        }
+        manager.flush()
+        return count
+    }
+
+    fun clearProfileCookies(account: AccountItem) {
+        runCatching {
+            val manager = if (isMultiProfileSupported) {
+                ProfileStore.getInstance().getProfile(account.profileKey)?.cookieManager
+            } else {
+                CookieManager.getInstance()
+            }
+            manager?.removeAllCookies(null)
+            manager?.flush()
+        }
     }
 
     fun deleteProfile(account: AccountItem) {
@@ -101,14 +184,9 @@ object ProfileWebViewManager {
         }
     }
 
-    /**
-     * Generates a lightweight JS snippet that overrides Intl timezone & getTimezoneOffset()
-     * so sites like Muse see the configured region timezone.
-     */
     fun buildTimezoneOverrideScript(timezoneId: String): String? {
         if (timezoneId.isBlank()) return null
         val tz = TimeZone.getTimeZone(timezoneId)
-        // JS getTimezoneOffset() returns minutes *west* of UTC (opposite sign of Java offset)
         val offsetMinutes = -(tz.getOffset(System.currentTimeMillis()) / 60000)
         val safeTz = timezoneId.replace("'", "")
         return """
@@ -129,4 +207,3 @@ object ProfileWebViewManager {
         """.trimIndent()
     }
 }
-```

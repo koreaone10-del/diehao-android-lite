@@ -1,4 +1,3 @@
-```kotlin
 package com.agenthub.diehao
 
 import android.os.Bundle
@@ -21,4 +20,3 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-```

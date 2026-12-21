@@ -1,4 +1,3 @@
-```kotlin
 package com.agenthub.diehao.data
 
 import android.content.Context
@@ -8,7 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class AccountRepository(context: Context) {
-    private val prefs = context.getSharedPreferences("diehao_accounts_prefs", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("muse_multi_prefs_v2", Context.MODE_PRIVATE)
 
     fun loadAccounts(): List<AccountItem> {
         val raw = prefs.getString(KEY_ACCOUNTS, null)
@@ -20,7 +19,7 @@ class AccountRepository(context: Context) {
                     url = "https://muse.ai",
                     timezoneOverride = "America/Los_Angeles",
                     isPinned = true,
-                    note = "Default isolated Muse account"
+                    note = "Primary isolated Muse profile"
                 ),
                 AccountItem(
                     name = "muse-02",
@@ -63,19 +62,20 @@ class AccountRepository(context: Context) {
     fun saveAccounts(accounts: List<AccountItem>) {
         val arr = JSONArray()
         accounts.forEach { acc ->
-            val obj = JSONObject().apply {
-                put("id", acc.id)
-                put("name", acc.name)
-                put("platform", acc.platform.name)
-                put("url", acc.url)
-                put("timezoneOverride", acc.timezoneOverride)
-                put("proxyLabel", acc.proxyLabel)
-                put("note", acc.note)
-                put("isPinned", acc.isPinned)
-                put("desktopMode", acc.desktopMode)
-                put("createdAt", acc.createdAt)
-            }
-            arr.put(obj)
+            arr.put(
+                JSONObject().apply {
+                    put("id", acc.id)
+                    put("name", acc.name)
+                    put("platform", acc.platform.name)
+                    put("url", acc.url)
+                    put("timezoneOverride", acc.timezoneOverride)
+                    put("proxyLabel", acc.proxyLabel)
+                    put("note", acc.note)
+                    put("isPinned", acc.isPinned)
+                    put("desktopMode", acc.desktopMode)
+                    put("createdAt", acc.createdAt)
+                }
+            )
         }
         prefs.edit().putString(KEY_ACCOUNTS, arr.toString()).apply()
     }
@@ -106,9 +106,26 @@ class AccountRepository(context: Context) {
         prefs.edit().putString(KEY_LAST_SELECTED, id).apply()
     }
 
+    fun isProUnlocked(): Boolean = prefs.getBoolean(KEY_PRO_UNLOCKED, false)
+
+    fun getUsedTxIds(): Set<String> = prefs.getStringSet(KEY_USED_TXIDS, emptySet())?.toSet() ?: emptySet()
+
+    fun unlockProWithTx(txId: String) {
+        val updated = getUsedTxIds().toMutableSet().apply { add(txId.lowercase()) }
+        prefs.edit()
+            .putBoolean(KEY_PRO_UNLOCKED, true)
+            .putString(KEY_ACTIVE_TXID, txId.lowercase())
+            .putStringSet(KEY_USED_TXIDS, updated)
+            .apply()
+    }
+
+    fun getActiveTxId(): String? = prefs.getString(KEY_ACTIVE_TXID, null)
+
     companion object {
-        private const val KEY_ACCOUNTS = "accounts_json_v1"
+        private const val KEY_ACCOUNTS = "accounts_json_v2"
         private const val KEY_LAST_SELECTED = "last_selected_id"
+        private const val KEY_PRO_UNLOCKED = "pro_unlocked_trc20"
+        private const val KEY_USED_TXIDS = "verified_trc20_txids"
+        private const val KEY_ACTIVE_TXID = "active_verified_txid"
     }
 }
-```

@@ -1,4 +1,3 @@
-```kotlin
 package com.agenthub.diehao.model
 
 import java.util.UUID
@@ -31,15 +30,13 @@ data class AccountItem(
 
 object TimezonePresets {
     val options = listOf(
-        "America/Los_Angeles" to "UTC-8/-7",
-        "America/New_York" to "UTC-5/-4",
-        "Europe/London" to "UTC+0/+1",
-        "Europe/Paris" to "UTC+1/+2",
-        "Africa/Algiers" to "UTC+1",
-        "Asia/Singapore" to "UTC+8",
-        "Asia/Tokyo" to "UTC+9",
-        "Australia/Sydney" to "UTC+10/+11",
+        "America/Los_Angeles" to "USA West",
+        "America/New_York" to "USA East",
+        "Europe/London" to "UK",
+        "Europe/Paris" to "EU",
+        "Africa/Algiers" to "Algeria",
+        "Asia/Singapore" to "Singapore",
+        "Asia/Tokyo" to "Tokyo",
         "" to "System"
     )
 }
-```

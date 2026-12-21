@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DiehaoAndroidLite"
+rootProject.name = "MuseMultiAndroid"
 include(":app")
