@@ -1,0 +1,3 @@
+-keepattributes *Annotation*
+-keep class androidx.webkit.** { *; }
+-keep class com.agenthub.diehao.model.** { *; }
